@@ -65,6 +65,10 @@ button{cursor:pointer}
   <input id="nextDate" type="date">
   <label>店家／備註</label>
   <textarea id="memo" rows="2" placeholder="店家、機油規格、注意事項……"></textarea>
+  <label>照片／影片（可多選）</label>
+  <button class="ghost" id="mediaBtn" type="button" style="width:100%">📎 加照片／影片</button>
+  <input type="file" id="mediaFile" accept="image/*,video/*" multiple hidden>
+  <div id="mediaPreview" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>
   <button class="primary" id="addBtn">＋ 新增保養紀錄</button>
 </div>
 <div id="remind"></div>
@@ -139,6 +143,13 @@ function render(){
     meta.textContent=lines.join("　");
     div.appendChild(meta);
     if(due){var b=document.createElement("span");b.className="badge due";b.textContent="⚠ 已到下次保養日期";div.appendChild(b);}
+    (r.media||[]).forEach(function(m){
+      var el=document.createElement(m.kind==="video"?"video":"img");
+      el.style.cssText="width:100%;max-height:320px;object-fit:cover;border-radius:12px;margin-top:8px";
+      if(m.kind==="video")el.controls=true;
+      idbGet(m.id,function(u){if(u)el.src=u;});
+      div.appendChild(el);
+    });
     list.appendChild(div);
   });
   if(typeof showReminder==="function")showReminder();
@@ -152,9 +163,47 @@ $("addVehBtn").onclick=function(){
   if(state.vehicles[state.type].indexOf(name)<0)state.vehicles[state.type].push(name);
   state.current[state.type]=name;save();render();
 };
+var pendingMedia=[];
+$("mediaBtn").onclick=function(){$("mediaFile").click();};
+$("mediaFile").addEventListener("change",function(){
+  Array.prototype.forEach.call(this.files,function(f){
+    if(f.size>12*1024*1024){alert(f.name+" 超過 12MB，傳給皮皮壓縮後再加。");return;}
+    var rd=new FileReader();
+    rd.onload=function(){
+      pendingMedia.push({id:Date.now()+"-"+Math.random(),kind:f.type.indexOf("video")===0?"video":"image",dataUrl:rd.result});
+      renderPreview();
+    };
+    rd.readAsDataURL(f);
+  });
+  this.value="";
+});
+function renderPreview(){
+  var box=$("mediaPreview");box.innerHTML="";
+  pendingMedia.forEach(function(m,i){
+    var el=document.createElement(m.kind==="video"?"video":"img");
+    el.src=m.dataUrl;el.style.cssText="width:84px;height:84px;object-fit:cover;border-radius:12px";
+    if(m.kind==="video")el.controls=true;
+    el.title="點一下移除";
+    el.onclick=function(){pendingMedia.splice(i,1);renderPreview();};
+    box.appendChild(el);
+  });
+}
+var idb=null;
+function openIdb(cb){
+  if(idb)return cb(idb);
+  var req=indexedDB.open("vehicle-log-media",1);
+  req.onupgradeneeded=function(){req.result.createObjectStore("media");};
+  req.onsuccess=function(){idb=req.result;cb(idb);};
+  req.onerror=function(){cb(null);};
+}
+function idbPut(id,dataUrl){openIdb(function(db){if(db)db.transaction("media","readwrite").objectStore("media").put(dataUrl,id);});}
+function idbGet(id,cb){openIdb(function(db){if(!db)return cb(null);var r=db.transaction("media").objectStore("media").get(id);r.onsuccess=function(){cb(r.result||null);};r.onerror=function(){cb(null);};});}
 $("addBtn").onclick=function(){
   state.records.push({id:Date.now()+"",type:state.type,vehicle:state.current[state.type],date:$("date").value,mileage:$("mileage").value,
     item:Array.prototype.map.call($("itemBox").querySelectorAll('button[data-on="1"]'),function(b){return b.dataset.name;}).join("、")||"保養",cost:$("cost").value,nextMileage:$("nextMileage").value,nextDate:$("nextDate").value,memo:$("memo").value.trim()});
+  var rec=state.records[state.records.length-1];
+  rec.media=pendingMedia.map(function(m){idbPut(m.id,m.dataUrl);return{id:m.id,kind:m.kind};});
+  pendingMedia=[];renderPreview();
   save();render();
   $("cost").value="";$("memo").value="";
   alert("已新增保養紀錄");
