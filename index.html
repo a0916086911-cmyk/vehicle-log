@@ -40,8 +40,11 @@ button{cursor:pointer}
   <button class="tab" id="tabMoto">🏍️ 機車</button>
 </div>
 <div class="card">
-  <label>車輛名稱（例如：RAV4、勁戰）</label>
-  <input id="vehName" placeholder="輸入車輛名稱">
+  <label>選擇車輛</label>
+  <div class="row">
+    <select id="vehSelect" style="flex:2"></select>
+    <button class="ghost" id="addVehBtn" type="button">＋ 新增車輛</button>
+  </div>
   <div class="row">
     <div><label>保養日期</label><input id="date" type="date"></div>
     <div><label>里程（km）</label><input id="mileage" type="number" inputmode="numeric" placeholder="例如 45000"></div>
@@ -73,7 +76,7 @@ button{cursor:pointer}
 <script>
 var KEY="vehicle-log-v1";
 var state=load();
-function load(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&s.records)return s;}catch(e){}return{type:"car",names:{car:"",moto:""},records:[]};}
+function load(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&s.records){s.vehicles=s.vehicles||{car:[],moto:[]};s.current=s.current||{car:"",moto:""};if(s.names){["car","moto"].forEach(function(t){if(s.names[t]&&s.vehicles[t].indexOf(s.names[t])<0)s.vehicles[t].push(s.names[t]);});}return s;}}catch(e){}return{type:"car",vehicles:{car:[],moto:[]},current:{car:"",moto:""},records:[]};}
 function save(){localStorage.setItem(KEY,JSON.stringify(state));}
 function $(id){return document.getElementById(id);}
 function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
@@ -81,9 +84,14 @@ $("date").value=today();
 function render(){
   $("tabCar").className="tab"+(state.type==="car"?" on":"");
   $("tabMoto").className="tab"+(state.type==="moto"?" on":"");
-  $("vehName").value=state.names[state.type]||"";
+  var vs=$("vehSelect");vs.innerHTML="";
+  var vehs=state.vehicles[state.type]||[];
+  if(!vehs.length){var o=document.createElement("option");o.value="";o.textContent="（還沒有車輛，先按新增車輛）";vs.appendChild(o);}
+  vehs.forEach(function(v){var o=document.createElement("option");o.value=v;o.textContent=v;vs.appendChild(o);});
+  if(vehs.indexOf(state.current[state.type])<0)state.current[state.type]=vehs[0]||"";
+  vs.value=state.current[state.type];
   var list=$("list");list.innerHTML="";
-  var recs=state.records.filter(function(r){return r.type===state.type;})
+  var recs=state.records.filter(function(r){return r.type===state.type&&(!state.current[state.type]||!r.vehicle||r.vehicle===state.current[state.type]);})
     .sort(function(a,b){return (b.date||"").localeCompare(a.date||"");});
   if(!recs.length){list.innerHTML='<div class="card meta">還沒有紀錄，先在上面新增第一筆。</div>';return;}
   recs.forEach(function(r){
@@ -109,9 +117,15 @@ function render(){
 }
 $("tabCar").onclick=function(){state.type="car";save();render();};
 $("tabMoto").onclick=function(){state.type="moto";save();render();};
-$("vehName").addEventListener("input",function(){state.names[state.type]=$("vehName").value;save();});
+$("vehSelect").addEventListener("change",function(){state.current[state.type]=$("vehSelect").value;save();render();});
+$("addVehBtn").onclick=function(){
+  var name=prompt("輸入車輛名稱（例如：RAV4、勁戰）","");
+  if(!name||!name.trim())return;name=name.trim();
+  if(state.vehicles[state.type].indexOf(name)<0)state.vehicles[state.type].push(name);
+  state.current[state.type]=name;save();render();
+};
 $("addBtn").onclick=function(){
-  state.records.push({id:Date.now()+"",type:state.type,date:$("date").value,mileage:$("mileage").value,
+  state.records.push({id:Date.now()+"",type:state.type,vehicle:state.current[state.type],date:$("date").value,mileage:$("mileage").value,
     item:$("item").value,cost:$("cost").value,nextMileage:$("nextMileage").value,nextDate:$("nextDate").value,memo:$("memo").value.trim()});
   save();render();
   $("cost").value="";$("memo").value="";
