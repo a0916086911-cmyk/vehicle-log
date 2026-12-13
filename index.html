@@ -67,7 +67,7 @@ button{cursor:pointer}
       <option value="5000">5000 km 後</option><option value="6000">6000 km 後</option>
       <option value="7000">7000 km 後</option><option value="8000">8000 km 後</option>
       <option value="9000">9000 km 後</option><option value="10000">10000 km 後</option>
-    </select></div>
+    </select><div id="nextPreview" class="meta" style="margin-top:6px"></div></div>
   </div>
   <label>下次保養日期（可不填）</label>
   <input id="nextDate" type="date">
@@ -231,9 +231,16 @@ function startEdit(r){
     var on=chosen.indexOf(b.dataset.name)>=0;
     if((b.dataset.on==="1")!==on)b.click();
   });
+  updateNextPreview();
   $("addBtn").textContent="💾 儲存更改";
   window.scrollTo({top:0,behavior:"smooth"});
 }
+function updateNextPreview(){
+  var m=Number($("mileage").value),add=Number($("nextMileage").value);
+  $("nextPreview").textContent=(m&&add)?("下次保養里程："+(m+add).toLocaleString()+" km"):"";
+}
+$("mileage").addEventListener("input",updateNextPreview);
+$("nextMileage").addEventListener("change",updateNextPreview);
 $("addBtn").onclick=function(){
   var newRec={id:editingId||Date.now()+"",type:state.type,vehicle:state.current[state.type],date:$("date").value,mileage:$("mileage").value,
     item:Array.prototype.map.call($("itemBox").querySelectorAll('button[data-on="1"]'),function(b){return b.dataset.name;}).join("、")||"保養",cost:$("cost").value,nextMileage:($("nextMileage").value&&$("mileage").value)?String(Number($("mileage").value)+Number($("nextMileage").value)):"",nextDate:$("nextDate").value,memo:$("memo").value.trim()};
