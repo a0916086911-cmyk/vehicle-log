@@ -88,11 +88,17 @@ function allItems(){return ITEMS.concat(state.customItems||[]);}
 function buildItems(){
   var box=$("itemBox");box.innerHTML="";
   allItems().forEach(function(name){
-    var lab=document.createElement("label");
-    lab.style.cssText="display:inline-flex;align-items:center;gap:6px;margin:0;padding:9px 13px;border:1px solid var(--line);border-radius:999px;background:#12141a;color:var(--text);font-size:15px";
-    var cb=document.createElement("input");cb.type="checkbox";cb.value=name;cb.style.width="auto";
-    lab.appendChild(cb);lab.appendChild(document.createTextNode(name));
-    box.appendChild(lab);
+    var btn=document.createElement("button");
+    btn.type="button";btn.textContent=name;btn.dataset.name=name;
+    btn.style.cssText="padding:10px 15px;border:1px solid var(--line);border-radius:999px;background:#12141a;color:var(--text);font-size:15px;font-weight:700";
+    btn.onclick=function(){
+      var on=btn.dataset.on==="1";
+      btn.dataset.on=on?"":"1";
+      btn.style.background=on?"#12141a":"var(--accent)";
+      btn.style.borderColor=on?"var(--line)":"var(--accent)";
+      btn.textContent=(on?"":"✓ ")+name;
+    };
+    box.appendChild(btn);
   });
 }
 $("addItemBtn").onclick=function(){
@@ -100,8 +106,7 @@ $("addItemBtn").onclick=function(){
   state.customItems=state.customItems||[];
   if(allItems().indexOf(name)<0)state.customItems.push(name);
   save();buildItems();$("customItem").value="";
-  var cbs=$("itemBox").querySelectorAll("input");
-  cbs.forEach(function(cb){if(cb.value===name)cb.checked=true;});
+  $("itemBox").querySelectorAll("button").forEach(function(b){if(b.dataset.name===name&&b.dataset.on!=="1")b.click();});
 };
 function render(){
   $("tabCar").className="tab"+(state.type==="car"?" on":"");
@@ -149,7 +154,7 @@ $("addVehBtn").onclick=function(){
 };
 $("addBtn").onclick=function(){
   state.records.push({id:Date.now()+"",type:state.type,vehicle:state.current[state.type],date:$("date").value,mileage:$("mileage").value,
-    item:Array.prototype.map.call($("itemBox").querySelectorAll("input:checked"),function(cb){return cb.value;}).join("、")||"保養",cost:$("cost").value,nextMileage:$("nextMileage").value,nextDate:$("nextDate").value,memo:$("memo").value.trim()});
+    item:Array.prototype.map.call($("itemBox").querySelectorAll('button[data-on="1"]'),function(b){return b.dataset.name;}).join("、")||"保養",cost:$("cost").value,nextMileage:$("nextMileage").value,nextDate:$("nextDate").value,memo:$("memo").value.trim()});
   save();render();
   $("cost").value="";$("memo").value="";
   alert("已新增保養紀錄");
