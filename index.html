@@ -46,6 +46,7 @@ button{cursor:pointer}
   <div class="row">
     <select id="vehSelect" style="flex:2"></select>
     <button class="ghost" id="addVehBtn" type="button">＋ 新增車輛</button>
+    <button class="ghost" id="renameVehBtn" type="button">✏️ 改名</button>
   </div>
   <div class="row">
     <div><label>保養日期</label><input id="date" type="date"></div>
@@ -157,6 +158,16 @@ function render(){
 $("tabCar").onclick=function(){state.type="car";save();render();};
 $("tabMoto").onclick=function(){state.type="moto";save();render();};
 $("vehSelect").addEventListener("change",function(){state.current[state.type]=$("vehSelect").value;save();render();});
+$("renameVehBtn").onclick=function(){
+  var cur=state.current[state.type];
+  if(!cur){alert("先新增車輛");return;}
+  var name=prompt("更改車輛名稱",cur);
+  if(!name||!name.trim()||name.trim()===cur)return;name=name.trim();
+  var list=state.vehicles[state.type];
+  list[list.indexOf(cur)]=name;
+  state.records.forEach(function(r){if(r.type===state.type&&r.vehicle===cur)r.vehicle=name;});
+  state.current[state.type]=name;save();render();
+};
 $("addVehBtn").onclick=function(){
   var name=prompt("輸入車輛名稱（例如：RAV4、勁戰）","");
   if(!name||!name.trim())return;name=name.trim();
