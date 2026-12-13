@@ -60,7 +60,14 @@ button{cursor:pointer}
   </div>
   <div class="row">
     <div><label>費用（元）</label><input id="cost" type="number" inputmode="numeric" placeholder="例如 1800"></div>
-    <div><label>下次保養里程（km）</label><input id="nextMileage" type="number" inputmode="numeric" placeholder="例如 50000"></div>
+    <div><label>下次保養（幾公里後）</label><select id="nextMileage">
+      <option value="">不設定</option>
+      <option value="1000">1000 km 後</option><option value="2000">2000 km 後</option>
+      <option value="3000">3000 km 後</option><option value="4000">4000 km 後</option>
+      <option value="5000">5000 km 後</option><option value="6000">6000 km 後</option>
+      <option value="7000">7000 km 後</option><option value="8000">8000 km 後</option>
+      <option value="9000">9000 km 後</option><option value="10000">10000 km 後</option>
+    </select></div>
   </div>
   <label>下次保養日期（可不填）</label>
   <input id="nextDate" type="date">
@@ -211,7 +218,7 @@ function idbPut(id,dataUrl){openIdb(function(db){if(db)db.transaction("media","r
 function idbGet(id,cb){openIdb(function(db){if(!db)return cb(null);var r=db.transaction("media").objectStore("media").get(id);r.onsuccess=function(){cb(r.result||null);};r.onerror=function(){cb(null);};});}
 $("addBtn").onclick=function(){
   state.records.push({id:Date.now()+"",type:state.type,vehicle:state.current[state.type],date:$("date").value,mileage:$("mileage").value,
-    item:Array.prototype.map.call($("itemBox").querySelectorAll('button[data-on="1"]'),function(b){return b.dataset.name;}).join("、")||"保養",cost:$("cost").value,nextMileage:$("nextMileage").value,nextDate:$("nextDate").value,memo:$("memo").value.trim()});
+    item:Array.prototype.map.call($("itemBox").querySelectorAll('button[data-on="1"]'),function(b){return b.dataset.name;}).join("、")||"保養",cost:$("cost").value,nextMileage:($("nextMileage").value&&$("mileage").value)?String(Number($("mileage").value)+Number($("nextMileage").value)):"",nextDate:$("nextDate").value,memo:$("memo").value.trim()});
   var rec=state.records[state.records.length-1];
   rec.media=pendingMedia.map(function(m){idbPut(m.id,m.dataUrl);return{id:m.id,kind:m.kind};});
   pendingMedia=[];renderPreview();
