@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>汽機車保養紀錄</title>
+<meta name="theme-color" content="#1f6feb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="保養紀錄">
+<link rel="manifest" href="./manifest.webmanifest">
+<style>
+:root{--bg:#0f1115;--card:#1a1d24;--line:#2b2f3a;--text:#f2f4f8;--muted:#9aa3b2;--accent:#1f6feb;--ok:#1db954;--warn:#e5484d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;padding:16px 14px 40px}
+h1{font-size:24px;margin:4px 0 14px}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tab{flex:1;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:17px;font-weight:800}
+.tab.on{background:var(--accent);border-color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+label{display:block;color:var(--muted);font-size:13px;font-weight:700;margin:10px 0 5px}
+input,select,textarea{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:#12141a;color:var(--text);font-size:16px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+button{cursor:pointer}
+.primary{width:100%;margin-top:14px;padding:13px;border:0;border-radius:14px;background:var(--accent);color:#fff;font-size:17px;font-weight:900}
+.ghost{padding:10px 14px;border-radius:12px;border:1px dashed var(--line);background:transparent;color:var(--text);font-weight:800}
+.rec{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;background:#14171e}
+.rec h3{margin:0 0 6px;font-size:17px}
+.meta{color:var(--muted);font-size:14px;line-height:1.7}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:900;background:#24304a;color:#9ec1ff}
+.badge.due{background:#4a2426;color:#ff9a9e}
+.del{float:right;border:0;background:transparent;font-size:17px}
+.foot{display:flex;gap:8px;margin-top:16px}.foot button{flex:1}
+.note{color:var(--muted);font-size:13px;line-height:1.7;margin-top:14px}
+</style>
+</head>
+<body>
+<h1>汽機車保養紀錄</h1>
+<div class="tabs">
+  <button class="tab" id="tabCar">🚗 汽車</button>
+  <button class="tab" id="tabMoto">🏍️ 機車</button>
+</div>
+<div class="card">
+  <label>車輛名稱（例如：RAV4、勁戰）</label>
+  <input id="vehName" placeholder="輸入車輛名稱">
+  <div class="row">
+    <div><label>保養日期</label><input id="date" type="date"></div>
+    <div><label>里程（km）</label><input id="mileage" type="number" inputmode="numeric" placeholder="例如 45000"></div>
+  </div>
+  <label>保養項目</label>
+  <select id="item">
+    <option>換機油</option><option>換機油＋油芯</option><option>換空濾</option><option>換火星塞</option>
+    <option>換煞車皮</option><option>換煞車油</option><option>換輪胎</option><option>輪胎調胎／定位</option>
+    <option>換電瓶</option><option>換冷卻液</option><option>換變速箱油</option><option>換傳動皮帶</option>
+    <option>換齒輪油</option><option>定期保養</option><option>維修</option><option>驗車</option><option>其他</option>
+  </select>
+  <div class="row">
+    <div><label>費用（元）</label><input id="cost" type="number" inputmode="numeric" placeholder="例如 1800"></div>
+    <div><label>下次保養里程（km）</label><input id="nextMileage" type="number" inputmode="numeric" placeholder="例如 50000"></div>
+  </div>
+  <label>下次保養日期（可不填）</label>
+  <input id="nextDate" type="date">
+  <label>店家／備註</label>
+  <textarea id="memo" rows="2" placeholder="店家、機油規格、注意事項……"></textarea>
+  <button class="primary" id="addBtn">＋ 新增保養紀錄</button>
+</div>
+<div id="list"></div>
+<div class="foot">
+  <button class="ghost" id="exportBtn">匯出備份</button>
+  <button class="ghost" id="importBtn">匯入備份</button>
+  <input type="file" id="importFile" accept=".json,application/json" hidden>
+</div>
+<p class="note">資料只存在這台裝置的瀏覽器裡，不會上傳。加入主畫面：iPhone 用 Safari 分享 → 加入主畫面；安卓用 Chrome ⋮ → 加入主畫面。換手機前先匯出備份，再到新手機匯入。</p>
+<script>
+var KEY="vehicle-log-v1";
+var state=load();
+function load(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&s.records)return s;}catch(e){}return{type:"car",names:{car:"",moto:""},records:[]};}
+function save(){localStorage.setItem(KEY,JSON.stringify(state));}
+function $(id){return document.getElementById(id);}
+function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+$("date").value=today();
+function render(){
+  $("tabCar").className="tab"+(state.type==="car"?" on":"");
+  $("tabMoto").className="tab"+(state.type==="moto"?" on":"");
+  $("vehName").value=state.names[state.type]||"";
+  var list=$("list");list.innerHTML="";
+  var recs=state.records.filter(function(r){return r.type===state.type;})
+    .sort(function(a,b){return (b.date||"").localeCompare(a.date||"");});
+  if(!recs.length){list.innerHTML='<div class="card meta">還沒有紀錄，先在上面新增第一筆。</div>';return;}
+  recs.forEach(function(r){
+    var due=r.nextDate&&r.nextDate<=today();
+    var div=document.createElement("div");div.className="rec";
+    var h=document.createElement("h3");
+    h.textContent=(r.date||"")+"　"+r.item;
+    var del=document.createElement("button");del.className="del";del.textContent="🗑";
+    del.onclick=function(){if(confirm("確定刪除這筆紀錄？")){state.records=state.records.filter(function(x){return x.id!==r.id;});save();render();}};
+    h.appendChild(del);div.appendChild(h);
+    var meta=document.createElement("div");meta.className="meta";
+    var lines=[];
+    if(r.mileage)lines.push("里程："+Number(r.mileage).toLocaleString()+" km");
+    if(r.cost)lines.push("費用："+Number(r.cost).toLocaleString()+" 元");
+    if(r.nextMileage)lines.push("下次保養里程："+Number(r.nextMileage).toLocaleString()+" km");
+    if(r.nextDate)lines.push("下次保養日期："+r.nextDate);
+    if(r.memo)lines.push(r.memo);
+    meta.textContent=lines.join("　");
+    div.appendChild(meta);
+    if(due){var b=document.createElement("span");b.className="badge due";b.textContent="⚠ 已到下次保養日期";div.appendChild(b);}
+    list.appendChild(div);
+  });
+}
+$("tabCar").onclick=function(){state.type="car";save();render();};
+$("tabMoto").onclick=function(){state.type="moto";save();render();};
+$("vehName").addEventListener("input",function(){state.names[state.type]=$("vehName").value;save();});
+$("addBtn").onclick=function(){
+  state.records.push({id:Date.now()+"",type:state.type,date:$("date").value,mileage:$("mileage").value,
+    item:$("item").value,cost:$("cost").value,nextMileage:$("nextMileage").value,nextDate:$("nextDate").value,memo:$("memo").value.trim()});
+  save();render();
+  $("cost").value="";$("memo").value="";
+  alert("已新增保養紀錄");
+};
+$("exportBtn").onclick=function(){
+  var blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download="汽機車保養備份-"+today()+".json";a.click();
+};
+$("importBtn").onclick=function(){$("importFile").click();};
+$("importFile").addEventListener("change",function(){
+  var f=this.files[0];if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(){try{var s=JSON.parse(rd.result);if(!s.records)throw 0;state=s;save();render();alert("匯入完成");}catch(e){alert("這個檔案不是有效的備份");}};
+  rd.readAsText(f);
+});
+if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js").catch(function(){});}
+render();
+</script>
+</body>
+</html>
