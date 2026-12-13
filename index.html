@@ -51,13 +51,12 @@ button{cursor:pointer}
     <div><label>保養日期</label><input id="date" type="date"></div>
     <div><label>里程（km）</label><input id="mileage" type="number" inputmode="numeric" placeholder="例如 45000"></div>
   </div>
-  <label>保養項目</label>
-  <select id="item">
-    <option>換機油</option><option>換機油＋油芯</option><option>換空濾</option><option>換火星塞</option>
-    <option>換煞車皮</option><option>換煞車油</option><option>換輪胎</option><option>輪胎調胎／定位</option>
-    <option>換電瓶</option><option>換冷卻液</option><option>換變速箱油</option><option>換傳動皮帶</option>
-    <option>換齒輪油</option><option>定期保養</option><option>維修</option><option>驗車</option><option>其他</option>
-  </select>
+  <label>保養項目（可多選）</label>
+  <div id="itemBox" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+  <div class="row" style="margin-top:8px">
+    <input id="customItem" placeholder="自訂項目名稱" style="flex:2">
+    <button class="ghost" id="addItemBtn" type="button">＋ 新增項目</button>
+  </div>
   <div class="row">
     <div><label>費用（元）</label><input id="cost" type="number" inputmode="numeric" placeholder="例如 1800"></div>
     <div><label>下次保養里程（km）</label><input id="nextMileage" type="number" inputmode="numeric" placeholder="例如 50000"></div>
@@ -84,6 +83,26 @@ function save(){localStorage.setItem(KEY,JSON.stringify(state));}
 function $(id){return document.getElementById(id);}
 function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 $("date").value=today();
+var ITEMS=["換機油","換機油＋油芯","換空濾","換火星塞","換煞車皮","換煞車油","換輪胎","輪胎調胎／定位","換電瓶","換冷卻液","換變速箱油","換傳動皮帶","換齒輪油","定期保養","維修","驗車"];
+function allItems(){return ITEMS.concat(state.customItems||[]);}
+function buildItems(){
+  var box=$("itemBox");box.innerHTML="";
+  allItems().forEach(function(name){
+    var lab=document.createElement("label");
+    lab.style.cssText="display:inline-flex;align-items:center;gap:6px;margin:0;padding:9px 13px;border:1px solid var(--line);border-radius:999px;background:#12141a;color:var(--text);font-size:15px";
+    var cb=document.createElement("input");cb.type="checkbox";cb.value=name;cb.style.width="auto";
+    lab.appendChild(cb);lab.appendChild(document.createTextNode(name));
+    box.appendChild(lab);
+  });
+}
+$("addItemBtn").onclick=function(){
+  var name=$("customItem").value.trim();if(!name)return;
+  state.customItems=state.customItems||[];
+  if(allItems().indexOf(name)<0)state.customItems.push(name);
+  save();buildItems();$("customItem").value="";
+  var cbs=$("itemBox").querySelectorAll("input");
+  cbs.forEach(function(cb){if(cb.value===name)cb.checked=true;});
+};
 function render(){
   $("tabCar").className="tab"+(state.type==="car"?" on":"");
   $("tabMoto").className="tab"+(state.type==="moto"?" on":"");
@@ -130,7 +149,7 @@ $("addVehBtn").onclick=function(){
 };
 $("addBtn").onclick=function(){
   state.records.push({id:Date.now()+"",type:state.type,vehicle:state.current[state.type],date:$("date").value,mileage:$("mileage").value,
-    item:$("item").value,cost:$("cost").value,nextMileage:$("nextMileage").value,nextDate:$("nextDate").value,memo:$("memo").value.trim()});
+    item:Array.prototype.map.call($("itemBox").querySelectorAll("input:checked"),function(cb){return cb.value;}).join("、")||"保養",cost:$("cost").value,nextMileage:$("nextMileage").value,nextDate:$("nextDate").value,memo:$("memo").value.trim()});
   save();render();
   $("cost").value="";$("memo").value="";
   alert("已新增保養紀錄");
@@ -166,6 +185,7 @@ function showReminder(){
   box.innerHTML=msgs.length?'<div class="card" style="border-color:var(--warn)"><b>⚠ 保養提醒</b><div class="meta" style="margin-top:6px">'+msgs.join("<br>")+'</div></div>':"";
   return msgs;
 }
+buildItems();
 render();
 var _msgs=showReminder();
 if(_msgs.length)setTimeout(function(){alert("保養提醒\n\n"+_msgs.join("\n"));},300);
