@@ -140,7 +140,9 @@ function render(){
     h.textContent=(r.date||"")+"　"+r.item;
     var del=document.createElement("button");del.className="del";del.textContent="🗑";
     del.onclick=function(){if(confirm("確定刪除這筆紀錄？")){state.records=state.records.filter(function(x){return x.id!==r.id;});save();render();}};
-    h.appendChild(del);div.appendChild(h);
+    var edit=document.createElement("button");edit.className="del";edit.textContent="✏️";edit.title="更改這筆紀錄";
+    edit.onclick=function(){startEdit(r);};
+    h.appendChild(edit);h.appendChild(del);div.appendChild(h);
     var meta=document.createElement("div");meta.className="meta";
     var lines=[];
     if(r.mileage)lines.push("里程："+Number(r.mileage).toLocaleString()+" km");
@@ -216,15 +218,39 @@ function openIdb(cb){
 }
 function idbPut(id,dataUrl){openIdb(function(db){if(db)db.transaction("media","readwrite").objectStore("media").put(dataUrl,id);});}
 function idbGet(id,cb){openIdb(function(db){if(!db)return cb(null);var r=db.transaction("media").objectStore("media").get(id);r.onsuccess=function(){cb(r.result||null);};r.onerror=function(){cb(null);};});}
+var editingId=null;
+function startEdit(r){
+  editingId=r.id;
+  state.type=r.type;if(r.vehicle)state.current[r.type]=r.vehicle;
+  render();
+  $("date").value=r.date||today();$("mileage").value=r.mileage||"";
+  $("cost").value=r.cost||"";$("nextDate").value=r.nextDate||"";$("memo").value=r.memo||"";
+  if(r.nextMileage&&r.mileage){var diff=Number(r.nextMileage)-Number(r.mileage);$("nextMileage").value=(diff>=1000&&diff<=10000&&diff%1000===0)?String(diff):"";}
+  var chosen=(r.item||"").split("、");
+  $("itemBox").querySelectorAll("button").forEach(function(b){
+    var on=chosen.indexOf(b.dataset.name)>=0;
+    if((b.dataset.on==="1")!==on)b.click();
+  });
+  $("addBtn").textContent="💾 儲存更改";
+  window.scrollTo({top:0,behavior:"smooth"});
+}
 $("addBtn").onclick=function(){
-  state.records.push({id:Date.now()+"",type:state.type,vehicle:state.current[state.type],date:$("date").value,mileage:$("mileage").value,
-    item:Array.prototype.map.call($("itemBox").querySelectorAll('button[data-on="1"]'),function(b){return b.dataset.name;}).join("、")||"保養",cost:$("cost").value,nextMileage:($("nextMileage").value&&$("mileage").value)?String(Number($("mileage").value)+Number($("nextMileage").value)):"",nextDate:$("nextDate").value,memo:$("memo").value.trim()});
-  var rec=state.records[state.records.length-1];
-  rec.media=pendingMedia.map(function(m){idbPut(m.id,m.dataUrl);return{id:m.id,kind:m.kind};});
+  var newRec={id:editingId||Date.now()+"",type:state.type,vehicle:state.current[state.type],date:$("date").value,mileage:$("mileage").value,
+    item:Array.prototype.map.call($("itemBox").querySelectorAll('button[data-on="1"]'),function(b){return b.dataset.name;}).join("、")||"保養",cost:$("cost").value,nextMileage:($("nextMileage").value&&$("mileage").value)?String(Number($("mileage").value)+Number($("nextMileage").value)):"",nextDate:$("nextDate").value,memo:$("memo").value.trim()};
+  if(editingId){
+    var idx=state.records.findIndex(function(x){return x.id===editingId;});
+    if(idx>=0){newRec.media=state.records[idx].media||[];state.records[idx]=newRec;}
+    editingId=null;$("addBtn").textContent="＋ 新增保養紀錄";
+  }else{
+    state.records.push(newRec);
+  }
+  if(pendingMedia.length){
+    newRec.media=(newRec.media||[]).concat(pendingMedia.map(function(m){idbPut(m.id,m.dataUrl);return{id:m.id,kind:m.kind};}));
+  }
   pendingMedia=[];renderPreview();
   save();render();
   $("cost").value="";$("memo").value="";
-  alert("已新增保養紀錄");
+  alert("已儲存保養紀錄");
 };
 $("exportBtn").onclick=function(){
   var blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
