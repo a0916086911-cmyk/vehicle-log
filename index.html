@@ -231,6 +231,16 @@ function motoReminder(){
     var due=Math.ceil(m/4000)*4000; if(due===m)due=m;
     if(m>=due-500)msgs.push("🏍️ "+v+" 目前里程 "+m.toLocaleString()+" km，"+(m>=due?"已到":"快到")+" "+due.toLocaleString()+" km，下一次保養要換空濾跟齒輪油。");
   });
+  (state.vehicles.car||[]).forEach(function(v){
+    var recs=state.records.filter(function(r){return r.type==="car"&&r.vehicle===v&&r.date;})
+      .sort(function(a,b){return b.date.localeCompare(a.date);});
+    if(!recs.length)return;
+    var last=new Date(recs[0].date+"T00:00:00");
+    var due=new Date(last);due.setFullYear(due.getFullYear()+1);
+    var now=new Date();now.setHours(0,0,0,0);
+    var days=Math.round((due-now)/86400000);
+    if(days<=30)msgs.push("🚗 "+v+" 上次保養是 "+recs[0].date+"，"+(days<=0?"已滿一年，要保養了！":"再 "+days+" 天滿一年，記得安排保養。"));
+  });
   return msgs;
 }
 function showReminder(){
