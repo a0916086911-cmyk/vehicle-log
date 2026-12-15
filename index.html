@@ -217,6 +217,7 @@ function openIdb(cb){
   req.onerror=function(){cb(null);};
 }
 function idbPut(id,dataUrl){openIdb(function(db){if(db)db.transaction("media","readwrite").objectStore("media").put(dataUrl,id);});}
+function idbPutCb(id,dataUrl,cb){openIdb(function(db){if(!db)return cb(false);var tx=db.transaction("media","readwrite");tx.objectStore("media").put(dataUrl,id);tx.oncomplete=function(){cb(true);};tx.onerror=function(){cb(false);};});}
 function idbGet(id,cb){openIdb(function(db){if(!db)return cb(null);var r=db.transaction("media").objectStore("media").get(id);r.onsuccess=function(){cb(r.result||null);};r.onerror=function(){cb(null);};});}
 var editingId=null;
 function startEdit(r){
@@ -260,15 +261,33 @@ $("addBtn").onclick=function(){
   alert("已儲存保養紀錄");
 };
 $("exportBtn").onclick=function(){
-  var blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
-  var a=document.createElement("a");a.href=URL.createObjectURL(blob);
-  a.download="汽機車保養備份-"+today()+".json";a.click();
+  /* 照片／影片本體存在 IndexedDB，不在 state 裡；匯出時一併讀出來包進備份，
+     換手機匯入才不會只剩紀錄、照片影片變空白。 */
+  var ids=[],seen={};
+  (state.records||[]).forEach(function(r){(r.media||[]).forEach(function(m){if(m&&m.id&&!seen[m.id]){seen[m.id]=1;ids.push(m.id);}});});
+  var mediaData={},missing=0,left=ids.length;
+  function finish(){
+    var out=JSON.parse(JSON.stringify(state));
+    out.mediaData=mediaData;
+    var blob=new Blob([JSON.stringify(out,null,2)],{type:"application/json"});
+    var a=document.createElement("a");a.href=URL.createObjectURL(blob);
+    a.download="汽機車保養備份-"+today()+".json";a.click();
+    if(missing)alert("備份已匯出，但有 "+missing+" 個照片／影片讀不到、沒有包進去。");
+  }
+  if(!left)return finish();
+  ids.forEach(function(id){idbGet(id,function(u){if(u)mediaData[id]=u;else missing++;if(--left===0)finish();});});
 };
 $("importBtn").onclick=function(){$("importFile").click();};
 $("importFile").addEventListener("change",function(){
   var f=this.files[0];if(!f)return;
   var rd=new FileReader();
-  rd.onload=function(){try{var s=JSON.parse(rd.result);if(!s.records)throw 0;state=s;save();render();alert("匯入完成");}catch(e){alert("這個檔案不是有效的備份");}};
+  rd.onload=function(){try{var s=JSON.parse(rd.result);if(!s.records)throw 0;
+    var mediaData=s.mediaData||{};delete s.mediaData;
+    var ids=Object.keys(mediaData),left=ids.length,failed=0;
+    function done(){state=s;save();render();alert(failed?("匯入完成，但有 "+failed+" 個照片／影片沒存進去。"):"匯入完成");}
+    if(!left)return done();
+    ids.forEach(function(id){idbPutCb(id,mediaData[id],function(ok){if(!ok)failed++;if(--left===0)done();});});
+  }catch(e){alert("這個檔案不是有效的備份");}};
   rd.readAsText(f);
 });
 if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js").catch(function(){});}
