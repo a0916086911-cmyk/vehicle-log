@@ -33,10 +33,16 @@ button{cursor:pointer}
 .del{float:right;border:0;background:transparent;font-size:17px}
 .foot{display:flex;gap:8px;margin-top:16px}.foot button{flex:1}
 .note{color:var(--muted);font-size:13px;line-height:1.7;margin-top:14px}
+.due-banner{display:none;border:2px solid var(--warn);background:#3a1719;border-radius:16px;padding:14px;margin-bottom:14px}
+.due-banner.show{display:block}
+.due-banner b{color:#ff9a9e;font-size:17px}
+.due-banner .meta{color:#ffd7d9;margin-top:6px}
+.due-banner button{margin-top:10px;padding:10px 14px;border-radius:12px;border:0;background:var(--warn);color:#fff;font-weight:900;font-size:15px}
 </style>
 </head>
 <body>
 <h1>汽機車保養紀錄</h1>
+<div class="due-banner" id="dueBanner" role="alert"></div>
 <div class="tabs">
   <button class="tab" id="tabCar">🚗 汽車</button>
   <button class="tab" id="tabMoto">🏍️ 機車</button>
@@ -132,7 +138,7 @@ function render(){
   var list=$("list");list.innerHTML="";
   var recs=state.records.filter(function(r){return r.type===state.type&&(!state.current[state.type]||!r.vehicle||r.vehicle===state.current[state.type]);})
     .sort(function(a,b){return (b.date||"").localeCompare(a.date||"");});
-  if(!recs.length){list.innerHTML='<div class="card meta">還沒有紀錄，先在上面新增第一筆。</div>';return;}
+  if(!recs.length){list.innerHTML='<div class="card meta">還沒有紀錄，先在上面新增第一筆。</div>';if(typeof showReminder==="function")showReminder();return;}
   recs.forEach(function(r){
     var due=r.nextDate&&r.nextDate<=today();
     var div=document.createElement("div");div.className="rec";
@@ -313,10 +319,67 @@ function motoReminder(){
   });
   return msgs;
 }
+function escHtml(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function nextDateAlerts(){
+  var msgs=[],now=new Date();now.setHours(0,0,0,0);
+  ["car","moto"].forEach(function(type){
+    (state.vehicles[type]||[]).forEach(function(v){
+      var recs=state.records.filter(function(r){return r.type===type&&r.vehicle===v&&r.date;})
+        .sort(function(a,b){return b.date.localeCompare(a.date);});
+      if(!recs.length||!recs[0].nextDate)return;
+      var due=new Date(recs[0].nextDate+"T00:00:00");
+      if(isNaN(due))return;
+      var days=Math.round((due-now)/86400000);
+      if(days<=30)msgs.push((type==="car"?"🚗 ":"🏍️ ")+v+" 下次保養日期 "+recs[0].nextDate+"，"+(days<0?"已過期 "+(-days)+" 天，要保養了！":days===0?"就是今天，要保養了！":"再 "+days+" 天到期。"));
+    });
+  });
+  return msgs;
+}
+function dueAlerts(){return motoReminder().concat(nextDateAlerts());}
+/* 限制：這是頁面內提醒，不是背景推播。頁面沒開著時不會跳通知；
+   Notification 也只在頁面開著、且使用者允許通知權限時才發，
+   真正的背景推播需要推播伺服器與訂閱，這支單檔網頁做不到。 */
+function maybeNotifyDue(msgs){
+  if(!msgs.length||!("Notification" in window)||Notification.permission!=="granted")return;
+  var sig=today()+"|"+msgs.join("|");
+  try{
+    if(localStorage.getItem("vehicle-due-notified")===sig)return;
+    localStorage.setItem("vehicle-due-notified",sig);
+  }catch(e){}
+  var title="⚠ 保養到期提醒",body=msgs.join("\n");
+  try{
+    if(navigator.serviceWorker&&navigator.serviceWorker.ready){
+      navigator.serviceWorker.ready.then(function(reg){
+        if(reg&&reg.showNotification)reg.showNotification(title,{body:body,tag:"vehicle-due"});
+        else new Notification(title,{body:body,tag:"vehicle-due"});
+      }).catch(function(){try{new Notification(title,{body:body,tag:"vehicle-due"});}catch(e){}});
+    }else{
+      new Notification(title,{body:body,tag:"vehicle-due"});
+    }
+  }catch(e){/* iOS 等瀏覽器可能不支援頁面直接發通知，橫幅提醒仍在 */}
+}
 function showReminder(){
-  var msgs=motoReminder();
-  var box=$("remind");
-  box.innerHTML=msgs.length?'<div class="card" style="border-color:var(--warn)"><b>⚠ 保養提醒</b><div class="meta" style="margin-top:6px">'+msgs.join("<br>")+'</div></div>':"";
+  var msgs=dueAlerts();
+  var banner=$("dueBanner");
+  document.title=msgs.length?("⚠ ("+msgs.length+") 汽機車保養紀錄"):"汽機車保養紀錄";
+  var box=$("remind");if(box)box.innerHTML="";
+  if(!msgs.length){banner.className="due-banner";banner.innerHTML="";return msgs;}
+  banner.className="due-banner show";
+  banner.innerHTML="<b>⚠ 保養到期提醒（"+msgs.length+"）</b><div class=\"meta\">"+msgs.map(escHtml).join("<br>")+"</div>";
+  if("Notification" in window&&Notification.permission==="default"){
+    var btn=document.createElement("button");
+    btn.type="button";btn.textContent="🔔 開啟到期通知（頁面開著時提醒）";
+    btn.onclick=function(){
+      try{var pr=Notification.requestPermission(function(){showReminder();});
+        if(pr&&pr.then)pr.then(function(){showReminder();}).catch(function(){});}catch(e){}
+    };
+    banner.appendChild(btn);
+  }else if("Notification" in window&&Notification.permission==="denied"){
+    var tip=document.createElement("div");tip.className="meta";
+    tip.textContent="通知權限已被瀏覽器封鎖，開啟保養表時看上方紅色橫幅提醒。";
+    banner.appendChild(tip);
+  }
+  maybeNotifyDue(msgs);
   return msgs;
 }
 buildItems();
