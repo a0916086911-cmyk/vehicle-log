@@ -193,7 +193,7 @@ var pendingMedia=[];
 $("mediaBtn").onclick=function(){$("mediaFile").click();};
 $("mediaFile").addEventListener("change",function(){
   Array.prototype.forEach.call(this.files,function(f){
-    if(f.size>12*1024*1024){alert(f.name+" 超過 12MB，傳給皮皮壓縮後再加。");return;}
+    if(f.size>12*1024*1024){alert(f.name+" 超過 12MB，傳給龍騎士壓縮後再加。");return;}
     var rd=new FileReader();
     rd.onload=function(){
       pendingMedia.push({id:Date.now()+"-"+Math.random(),kind:f.type.indexOf("video")===0?"video":"image",dataUrl:rd.result});
